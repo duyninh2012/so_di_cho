@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sổ Đi Chợ & Bảng Kê 02/TNDN - Cơm Long Ninh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f3f5f7; -webkit-tap-highlight-color: transparent; }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 16px); }
+    .table-scroll::-webkit-scrollbar { height: 6px; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area { position: absolute; left: 0; top: 0; width: 100%; background: white; color: black; }
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-24">
+
+  <!-- HEADER XANH ĐẬM -->
+  <header class="sticky top-0 z-30 bg-[#146c43] text-white shadow-md px-4 py-3">
+    <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-amber-300 text-lg">
+          <i class="fa-solid fa-bowl-rice"></i>
+        </div>
+        <div>
+          <h1 id="header-brand" class="font-bold text-base leading-tight tracking-wide uppercase">CƠM LONG NINH</h1>
+          <div id="sync-status" class="text-xs text-emerald-200 flex items-center gap-1.5 mt-0.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>Đang đồng bộ Google Sheets...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- BỘ CHỌN NGÀY -->
+      <div class="flex items-center bg-[#0f5132] rounded-full px-2 py-1 border border-emerald-600/50">
+        <button onclick="changeDate(-1)" class="w-7 h-7 flex items-center justify-center text-emerald-200 hover:text-white">
+          <i class="fa-solid fa-chevron-left text-xs"></i>
+        </button>
+        <input type="date" id="current-date" onchange="onDateChange()" class="bg-transparent text-white text-xs font-semibold text-center focus:outline-none w-28" />
+        <button onclick="changeDate(1)" class="w-7 h-7 flex items-center justify-center text-emerald-200 hover:text-white">
+          <i class="fa-solid fa-chevron-right text-xs"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- NỘI DUNG CHÍNH -->
+  <main class="max-w-4xl mx-auto p-3.5 space-y-4">
+
+    <!-- TAB 1: ĐI CHỢ (NHẬP HÀNG THEO MỐI) -->
+    <section id="tab-dicho" class="space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-slate-400 uppercase">Tổng tiền đi chợ ngày</p>
+          <p id="day-total" class="text-2xl font-extrabold text-[#146c43] mt-0.5">0 đ</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="loadDataFromSheet()" class="px-3 py-2 rounded-xl bg-sky-50 text-sky-700 text-xs font-semibold border border-sky-200 flex items-center gap-1.5 active:scale-95">
+            <i class="fa-solid fa-cloud-arrow-down"></i> Tải lại Sheet
+          </button>
+          <button onclick="openAddItemModal()" class="px-3.5 py-2 rounded-xl bg-[#146c43] text-white text-xs font-bold shadow-sm flex items-center gap-1.5 active:scale-95">
+            <i class="fa-solid fa-plus"></i> Nhập món
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between px-1">
+        <h2 id="group-count-title" class="font-bold text-slate-800 text-base">Phiếu nhập theo Mối hàng (0)</h2>
+      </div>
+      <div id="daily-groups-container" class="space-y-3.5"></div>
+    </section>
+
+    <!-- TAB 2: SỔ 12 THÁNG (CHUẨN MẪU 02/TNDN - TT 20/2026/TT-BTC) -->
+    <section id="tab-so12thang" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+        <div>
+          <h2 class="font-bold text-lg text-slate-900">Sổ Bảng Kê 02/TNDN (12 Tháng)</h2>
+          <p class="text-xs text-slate-500">Ban hành kèm theo Thông tư số 20/2026/TT-BTC • Vuốt ngang bảng để xem đủ 10 cột</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filter-year" onchange="renderLedgerTable()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-white">
+            <option value="2026">Năm 2026</option>
+            <option value="2027">Năm 2027</option>
+          </select>
+          <select id="filter-month" onchange="renderLedgerTable()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-white">
+            <option value="01">Tháng 01</option><option value="02">Tháng 02</option>
+            <option value="03">Tháng 03</option><option value="04">Tháng 04</option>
+            <option value="05">Tháng 05</option><option value="06">Tháng 06</option>
+            <option value="07">Tháng 07</option><option value="08">Tháng 08</option>
+            <option value="09">Tháng 09</option><option value="10">Tháng 10</option>
+            <option value="11">Tháng 11</option><option value="12" selected>Tháng 12</option>
+            <option value="ALL">Cả 12 Tháng</option>
+          </select>
+          <button onclick="exportExcel02TNDN()" class="px-3.5 py-2 rounded-xl bg-[#146c43] text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-file-excel"></i> Xuất Excel 02/TNDN
+          </button>
+          <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-print"></i> In Bảng Kê
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-center">
+            <p class="text-[11px] text-slate-500">Tổng chi kỳ này</p>
+            <p id="stat-total" class="font-extrabold text-sm text-[#146c43] mt-0.5">0 đ</p>
+          </div>
+          <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-center">
+            <p class="text-[11px] text-slate-500">Số dòng thu mua</p>
+            <p id="stat-rows" class="font-extrabold text-sm text-slate-800 mt-0.5">0</p>
+          </div>
+          <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-center">
+            <p class="text-[11px] text-slate-500">Còn nợ kỳ này</p>
+            <p id="stat-debt" class="font-extrabold text-sm text-rose-600 mt-0.5">0 đ</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- BIỂU MẪU 02/TNDN CHÍNH THỨC -->
+      <div id="print-area" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-[#0f172a] text-white p-4 text-xs space-y-1">
+          <div class="flex justify-between items-start gap-2">
+            <div>
+              <p>- Tên doanh nghiệp / HKD: <strong id="lbl-ten-dn" class="text-amber-300">CƠM LONG NINH</strong></p>
+              <p>- Mã số thuế: <span id="lbl-mst">...</span></p>
+              <p>- Địa chỉ: <span id="lbl-diachi">...</span></p>
+              <p>- Số điện thoại: <span id="lbl-sdt">...</span></p>
+              <p>- Địa chỉ nơi tổ chức thu mua: <span id="lbl-diachi-thumua">...</span></p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-bold text-amber-300">Mẫu số: 02/TNDN</p>
+              <p class="text-[10px] text-slate-300">(Ban hành kèm theo Thông tư số<br>20/2026/TT-BTC của Bộ trưởng Bộ Tài chính)</p>
+            </div>
+          </div>
+          <div class="text-center pt-3 pb-1">
+            <h3 class="font-bold text-sm text-amber-400 uppercase">BẢNG KÊ THU MUA HÀNG HÓA, DỊCH VỤ KHÔNG CÓ HÓA ĐƠN</h3>
+            <p id="lbl-ky-bang-ke" class="text-sky-300 font-semibold mt-0.5">(Tháng 12 năm 2026)</p>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto table-scroll">
+          <table id="table-02-tndn" class="w-full text-xs border-collapse min-w-[1050px]">
+            <thead>
+              <tr class="bg-sky-100 text-slate-800 font-bold text-center">
+                <th rowspan="2" class="border border-slate-300 p-2 w-24">Ngày tháng năm mua hàng</th>
+                <th colspan="4" class="border border-slate-300 p-1.5">Người bán</th>
+                <th colspan="4" class="border border-slate-300 p-1.5">Hàng hóa, dịch vụ mua vào</th>
+                <th rowspan="2" class="border border-slate-300 p-2 w-28">Ghi chú / Ảnh HĐ</th>
+              </tr>
+              <tr class="bg-sky-50 text-slate-700 font-semibold text-center">
+                <th class="border border-slate-300 p-1.5">Tên người bán</th>
+                <th class="border border-slate-300 p-1.5">Địa chỉ</th>
+                <th class="border border-slate-300 p-1.5">Số căn cước</th>
+                <th class="border border-slate-300 p-1.5">Số điện thoại</th>
+                <th class="border border-slate-300 p-1.5">Tên hàng hóa, dịch vụ</th>
+                <th class="border border-slate-300 p-1.5">Số lượng, trọng lượng</th>
+                <th class="border border-slate-300 p-1.5">Đơn giá</th>
+                <th class="border border-slate-300 p-1.5">Tổng giá thanh toán</th>
+              </tr>
+              <tr class="bg-slate-100 text-slate-500 text-[11px] text-center font-mono">
+                <td class="border border-slate-300 py-1">1</td>
+                <td class="border border-slate-300 py-1">2</td>
+                <td class="border border-slate-300 py-1">3</td>
+                <td class="border border-slate-300 py-1">4</td>
+                <td class="border border-slate-300 py-1">5</td>
+                <td class="border border-slate-300 py-1">6</td>
+                <td class="border border-slate-300 py-1">7</td>
+                <td class="border border-slate-300 py-1">8</td>
+                <td class="border border-slate-300 py-1">9</td>
+                <td class="border border-slate-300 py-1">10</td>
+              </tr>
+            </thead>
+            <tbody id="ledger-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+
+        <div class="p-4 text-xs space-y-3 bg-slate-50 border-t border-slate-200">
+          <p>- Tổng giá trị hàng hóa, dịch vụ mua vào: <strong id="footer-total-num" class="text-sm text-[#146c43]">0 đ</strong> (<span id="footer-total-words" class="italic">Không đồng</span>).</p>
+          <div class="grid grid-cols-2 text-center pt-2 pb-6">
+            <div>
+              <p class="font-bold">Người lập bảng kê</p>
+              <p class="italic text-[11px] text-slate-500">(Ký, ghi rõ họ tên)</p>
+            </div>
+            <div>
+              <p class="italic text-[11px] text-slate-500">Ngày ..... tháng ..... năm 2026</p>
+              <p class="font-bold">Người đại diện hoặc người được ủy quyền</p>
+              <p class="italic text-[11px] text-slate-500">(Ký tên, đóng dấu)</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CÔNG NỢ & MỐI HÀNG (NHÀ CUNG CẤP) -->
+    <section id="tab-congno" class="hidden space-y-4">
+      <div class="bg-gradient-to-r from-rose-700 to-rose-600 text-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase font-semibold text-rose-100">Tổng công nợ các mối hàng</p>
+          <p id="total-all-debt" class="text-2xl font-extrabold mt-0.5">0 đ</p>
+        </div>
+        <button onclick="openSupplierModal()" class="bg-white text-rose-700 px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm active:scale-95">
+          + Thêm mối hàng
+        </button>
+      </div>
+
+      <input type="text" id="search-supplier" oninput="renderSuppliers()" placeholder="Tìm tên người bán, địa chỉ, số CCCD hoặc mặt hàng..." class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#146c43]" />
+
+      <div id="suppliers-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 4: CÀI ĐẶT KẾT NỐI GOOGLE SHEETS & THÔNG TIN DOANH NGHIỆP -->
+    <section id="tab-caidat" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+        <h2 class="font-bold text-base text-slate-900"><i class="fa-solid fa-link text-[#146c43] mr-1.5"></i>Kết nối Google Apps Script</h2>
+        <p class="text-xs text-slate-500">Dán URL Web App từ Google Apps Script để lưu trực tiếp 100% dữ liệu vào Google Sheets và ảnh vào Google Drive.</p>
+        <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-mono" />
+        <button onclick="saveGasUrl()" class="w-full py-2.5 rounded-xl bg-[#146c43] text-white font-bold text-sm">Lưu đường dẫn & Kết nối ngay</button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+        <h2 class="font-bold text-base text-slate-900"><i class="fa-solid fa-building text-[#146c43] mr-1.5"></i>Thông tin Mẫu 02/TNDN (Lưu trên Sheet)</h2>
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <label class="font-semibold text-slate-600">Tên doanh nghiệp / Hộ kinh doanh</label>
+            <input type="text" id="cfg-ten-dn" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="font-semibold text-slate-600">Mã số thuế</label>
+              <input type="text" id="cfg-mst" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+            </div>
+            <div>
+              <label class="font-semibold text-slate-600">Số điện thoại</label>
+              <input type="text" id="cfg-sdt" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+            </div>
+          </div>
+          <div>
+            <label class="font-semibold text-slate-600">Địa chỉ trụ sở</label>
+            <input type="text" id="cfg-diachi" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label class="font-semibold text-slate-600">Địa chỉ nơi tổ chức thu mua</label>
+            <input type="text" id="cfg-diachi-thumua" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+        </div>
+        <button onclick="saveBusinessConfig()" class="w-full py-2.5 rounded-xl bg-slate-800 text-white font-bold text-sm">Lưu thông tin lên Google Sheets</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- THANH ĐIỀU HƯỚNG DƯỚI CÙNG (BOTTOM NAV) -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 safe-bottom">
+    <div class="max-w-4xl mx-auto grid grid-cols-4 h-16">
+      <button onclick="switchTab('dicho')" id="nav-dicho" class="flex flex-col items-center justify-center text-[#146c43] font-bold text-xs gap-1">
+        <i class="fa-solid fa-basket-shopping text-lg"></i>
+        <span>Đi chợ</span>
+      </button>
+      <button onclick="switchTab('so12thang')" id="nav-so12thang" class="flex flex-col items-center justify-center text-slate-400 font-medium text-xs gap-1">
+        <i class="fa-solid fa-table-list text-lg"></i>
+        <span>Sổ 12 Tháng</span>
+      </button>
+      <button onclick="switchTab('congno')" id="nav-congno" class="flex flex-col items-center justify-center text-slate-400 font-medium text-xs gap-1">
+        <i class="fa-solid fa-hand-holding-dollar text-lg"></i>
+        <span>Mối hàng & Nợ</span>
+      </button>
+      <button onclick="switchTab('caidat')" id="nav-caidat" class="flex flex-col items-center justify-center text-slate-400 font-medium text-xs gap-1">
+        <i class="fa-solid fa-gear text-lg"></i>
+        <span>Cài đặt</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL NHẬP MẶT HÀNG ĐI CHỢ -->
+  <div id="modal-add-item" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg text-slate-900">Nhập mặt hàng đi chợ</h3>
+        <button onclick="closeAddItemModal()" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="font-semibold text-slate-700 text-xs">Nhà cung cấp (Mối hàng)</label>
+          <select id="inp-supplier" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 font-semibold bg-white"></select>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="font-semibold text-slate-700 text-xs">Tên hàng hóa, dịch vụ</label>
+            <input type="text" id="inp-item-name" placeholder="VD: Thịt lợn, Tỏi..." class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 font-semibold" />
+          </div>
+          <div>
+            <label class="font-semibold text-slate-700 text-xs">Đơn vị tính</label>
+            <input type="text" id="inp-unit" value="kg" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-center font-semibold" />
+          </div>
+        </div>
+
+        <div class="bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200 space-y-2.5">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="font-bold text-emerald-900 text-xs">1. Số lượng mua</label>
+              <input type="number" step="any" id="inp-qty" oninput="calcUnitPrice()" placeholder="VD: 1.5" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-emerald-300 bg-white font-bold text-base" />
+            </div>
+            <div>
+              <label class="font-bold text-emerald-900 text-xs">2. Tổng tiền (VNĐ)</label>
+              <input type="number" id="inp-total" oninput="calcUnitPrice()" placeholder="VD: 150000" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-emerald-300 bg-white font-bold text-base" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="appendZeros(1000)" class="py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 font-bold text-xs active:bg-emerald-100">+ Thêm .000 đ</button>
+            <button type="button" onclick="appendZeros(10000)" class="py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 font-bold text-xs active:bg-emerald-100">+ Thêm 0.000 đ</button>
+          </div>
+        </div>
+
+        <div class="bg-[#0f172a] text-white p-3.5 rounded-2xl flex items-center justify-between">
+          <div>
+            <p class="text-[10px] text-slate-400 uppercase font-bold">Đơn giá tự động tính</p>
+            <p id="calc-unit-price" class="text-lg font-extrabold text-amber-400">0 đ / kg</p>
+          </div>
+          <span class="text-xs text-slate-400">Cột 8 Mẫu 02/TNDN</span>
+        </div>
+
+        <div>
+          <label class="font-semibold text-slate-700 text-xs">Trạng thái thanh toán</label>
+          <div class="grid grid-cols-3 gap-2 mt-1">
+            <label class="flex items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer has-[:checked]:border-[#146c43] has-[:checked]:bg-emerald-50 font-semibold text-xs">
+              <input type="radio" name="pay_status" value="Tiền mặt" checked class="accent-[#146c43]" /> Tiền mặt
+            </label>
+            <label class="flex items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer has-[:checked]:border-[#146c43] has-[:checked]:bg-emerald-50 font-semibold text-xs">
+              <input type="radio" name="pay_status" value="Chuyển khoản" class="accent-[#146c43]" /> Chuyển khoản
+            </label>
+            <label class="flex items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer has-[:checked]:border-rose-600 has-[:checked]:bg-rose-50 font-semibold text-xs">
+              <input type="radio" name="pay_status" value="Ghi nợ" class="accent-rose-600" /> Ghi nợ
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="font-semibold text-slate-700 text-xs">Ghi chú (Cột 10 Mẫu 02/TNDN)</label>
+          <input type="text" id="inp-note" placeholder="Ghi chú thêm nếu có..." class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+
+        <button id="btn-submit-item" onclick="submitNewItem()" class="w-full py-3.5 rounded-2xl bg-[#146c43] text-white font-bold text-sm shadow-md active:scale-98">
+          LƯU VÀO GOOGLE SHEETS
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL THÊM / SỬA MỐI HÀNG -->
+  <div id="modal-supplier" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg">Thông tin Người bán (Mẫu 02/TNDN)</h3>
+        <button onclick="closeSupplierModal()" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <input type="hidden" id="sup-id" />
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="font-semibold">Tên người bán *</label>
+          <input type="text" id="sup-name" placeholder="VD: Chị Thu" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="font-semibold">Địa chỉ người bán *</label>
+          <input type="text" id="sup-address" placeholder="VD: Phố Hồng Phúc, Hà Nội" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="font-semibold">Số căn cước (CCCD)</label>
+            <input type="text" id="sup-cccd" placeholder="0010..." class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label class="font-semibold">Số điện thoại (nếu có)</label>
+            <input type="text" id="sup-phone" placeholder="09..." class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300" />
+          </div>
+        </div>
+        <div>
+          <label class="font-semibold">Mặt hàng chuyên cung cấp</label>
+          <input type="text" id="sup-specialty" placeholder="VD: Thịt lợn, sườn lợn, thịt bò" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300" />
+        </div>
+        <button onclick="saveSupplierToSheet()" class="w-full py-3 rounded-xl bg-[#146c43] text-white font-bold text-sm mt-2">Lưu Mối Hàng Lên Sheet</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)" />
+
+  <script>
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/DÁN_MÃ_TRIỂN_KHAI_CỦA_BẠN_VÀO_ĐÂY/exec";
+
+    let GAS_URL = localStorage.getItem("gas_url_02tndn") || DEFAULT_GAS_URL;
+    let state = { items: [], suppliers: [], config: {} };
+    let uploadingSeller = "";
+
+    const todayVN = new Date(Date.now() + 7 * 3600 * 1000).toISOString().split("T")[0];
+    document.getElementById("current-date").value = todayVN;
+    document.getElementById("filter-month").value = todayVN.split("-")[1];
+    document.getElementById("gas-url-input").value = GAS_URL;
+
+    function formatVND(num) {
+      return Math.round(num || 0).toLocaleString("vi-VN") + " đ";
+    }
+
+    function setSyncStatus(text, isOk = true) {
+      const el = document.getElementById("sync-status");
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${isOk ? 'bg-emerald-400' : 'bg-amber-400 animate-ping'}"></span><span>${text}</span>`;
+    }
+
+    async function loadDataFromSheet() {
+      if (!GAS_URL || GAS_URL.includes("DÁN_MÃ_TRIỂN_KHAI")) {
+        setSyncStatus("Chưa gắn link Google Apps Script", false);
+        return;
+      }
+      setSyncStatus("Đang tải từ Google Sheets...", false);
+      try {
+        const year = document.getElementById("filter-year").value;
+        const res = await fetch(`${GAS_URL}?action=getAll&year=${year}`);
+        const data = await res.json();
+        if (data.status === "success") {
+          state.items = data.items || [];
+          state.suppliers = data.suppliers || [];
+          state.config = data.config || {};
+          applyConfigUI();
+          renderDailyView();
+          renderLedgerTable();
+          renderSuppliers();
+          setSyncStatus("Đã kết nối Google Sheets", true);
+        }
+      } catch (err) {
+        console.error(err);
+        setSyncStatus("Lỗi kết nối Sheet (Kiểm tra URL)", false);
+      }
+    }
+
+    function applyConfigUI() {
+      const c = state.config;
+      document.getElementById("header-brand").textContent = c.ten_dn || "CƠM LONG NINH";
+      document.getElementById("lbl-ten-dn").textContent = c.ten_dn || "CƠM LONG NINH";
+      document.getElementById("lbl-mst").textContent = c.mst || "........................";
+      document.getElementById("lbl-diachi").textContent = c.dia_chi || "........................";
+      document.getElementById("lbl-sdt").textContent = c.sdt || "........................";
+      document.getElementById("lbl-diachi-thumua").textContent = c.dia_chi_thu_mua || "........................";
+
+      document.getElementById("cfg-ten-dn").value = c.ten_dn || "";
+      document.getElementById("cfg-mst").value = c.mst || "";
+      document.getElementById("cfg-sdt").value = c.sdt || "";
+      document.getElementById("cfg-diachi").value = c.dia_chi || "";
+      document.getElementById("cfg-diachi-thumua").value = c.dia_chi_thu_mua || "";
+    }
+
+    function changeDate(delta) {
+      const inp = document.getElementById("current-date");
+      const d = new Date(inp.value);
+      d.setDate(d.getDate() + delta);
+      inp.value = d.toISOString().split("T")[0];
+      renderDailyView();
+    }
+    function onDateChange() { renderDailyView(); }
+
+    function renderDailyView() {
+      const selectedDate = document.getElementById("current-date").value;
+      const dayItems = state.items.filter(x => x.date === selectedDate);
+      const dayTotal = dayItems.reduce((s, x) => s + Number(x.total || 0), 0);
+      document.getElementById("day-total").textContent = formatVND(dayTotal);
+
+      const groups = {};
+      dayItems.forEach(item => {
+        if (!groups[item.seller]) groups[item.seller] = [];
+        groups[item.seller].push(item);
+      });
+
+      const sellers = Object.keys(groups);
+      document.getElementById("group-count-title").textContent = `Phiếu nhập theo Mối hàng (${sellers.length})`;
+      const container = document.getElementById("daily-groups-container");
+
+      if (sellers.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-slate-400 text-sm border border-dashed border-slate-200">Chưa có dữ liệu đi chợ ngày này.<br>Nhấn <b>"+ Nhập món"</b> để ghi sổ lên Google Sheets.</div>`;
+        return;
+      }
+
+      container.innerHTML = sellers.map(seller => {
+        const list = groups[seller];
+        const subTotal = list.reduce((s, x) => s + Number(x.total), 0);
+        const addr = list[0].address || "";
+        const imgLinks = list.find(x => x.imageUrl)?.imageUrl || "";
+
+        const itemsHtml = list.map(it => `
+          <div class="flex items-center justify-between py-2.5 border-b border-slate-100 last:border-none">
+            <div>
+              <p class="font-bold text-slate-800 text-sm">${it.item}</p>
+              <p class="text-xs text-slate-500">${it.qty} ${it.unit} × ${formatVND(it.price)}/${it.unit}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="text-right">
+                <p class="font-bold text-slate-900 text-sm">${formatVND(it.total)}</p>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${it.payment === 'Ghi nợ' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${it.payment}</span>
+              </div>
+              <button onclick="deleteItem('${it.id}', '${it.date}')" class="w-7 h-7 rounded-lg bg-rose-50 text-rose-500 flex items-center justify-center text-xs"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+          </div>
+        `).join("");
+
+        return `
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+            <div class="flex items-start justify-between">
+              <div>
+                <h3 class="font-bold text-base text-slate-900">${seller}</h3>
+                <p class="text-xs text-slate-500">${addr}</p>
+              </div>
+              <button onclick="openAddItemModal('${seller}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#146c43] border border-emerald-200 text-xs font-bold">+ Thêm món</button>
+            </div>
+
+            <div class="divide-y divide-slate-100">${itemsHtml}</div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500">Tổng mối ${seller}:</span>
+              <span class="text-base font-extrabold text-[#146c43]">${formatVND(subTotal)}</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="triggerCameraUpload('${seller}')" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-camera text-slate-600"></i> Chụp / Tải Ảnh Drive
+              </button>
+              ${imgLinks ? `<a href="${imgLinks.split(' | ').pop()}" target="_blank" class="py-2 px-3 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 font-bold text-xs flex items-center justify-center gap-1.5"><i class="fa-solid fa-image"></i> Xem Ảnh Drive</a>`
+              : `<div class="py-2 px-3 rounded-xl bg-slate-50 text-slate-400 text-xs text-center">Chưa có ảnh HĐ</div>`}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function triggerCameraUpload(sellerName) {
+      uploadingSeller = sellerName;
+      document.getElementById("camera-input").click();
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const selectedDate = document.getElementById("current-date").value;
+      setSyncStatus(`Đang nén & tải ảnh ngày ${selectedDate} lên Drive...`, false);
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = async function() {
+          const canvas = document.createElement("canvas");
+          const maxW = 1200;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          const base64Data = canvas.toDataURL("image/jpeg", 0.78).split(",")[1];
+
+          try {
+            const res = await fetch(GAS_URL, {
+              method: "POST",
+              body: JSON.stringify({
+                action: "uploadImage",
+                base64: base64Data,
+                mimeType: "image/jpeg",
+                date: selectedDate,
+                sellerName: uploadingSeller
+              })
+            });
+            const result = await res.json();
+            if (result.status === "success") {
+              alert(`Đã lưu ảnh lên Google Drive thành công!\nTên file: ${result.fileName}`);
+              await loadDataFromSheet();
+            }
+          } catch (err) {
+            alert("Lỗi khi tải ảnh lên Google Drive!");
+            setSyncStatus("Lỗi upload ảnh", false);
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = "";
+    }
+
+    function openAddItemModal(preselectSeller = "") {
+      const sel = document.getElementById("inp-supplier");
+      sel.innerHTML = state.suppliers.map(s => `<option value="${s.name}">${s.name} (${s.address})</option>`).join("");
+      if (preselectSeller) sel.value = preselectSeller;
+      document.getElementById("inp-item-name").value = "";
+      document.getElementById("inp-qty").value = "";
+      document.getElementById("inp-total").value = "";
+      document.getElementById("inp-note").value = "";
+      calcUnitPrice();
+      document.getElementById("modal-add-item").classList.remove("hidden");
+    }
+    function closeAddItemModal() { document.getElementById("modal-add-item").classList.add("hidden"); }
+
+    function appendZeros(mult) {
+      const inp = document.getElementById("inp-total");
+      const val = Number(inp.value || 0);
+      if (val > 0) {
+        inp.value = val * mult;
+        calcUnitPrice();
+      }
+    }
+
+    function calcUnitPrice() {
+      const qty = parseFloat(document.getElementById("inp-qty").value) || 0;
+      const total = parseFloat(document.getElementById("inp-total").value) || 0;
+      const unit = document.getElementById("inp-unit").value || "kg";
+      const unitPrice = qty > 0 ? Math.round(total / qty) : 0;
+      document.getElementById("calc-unit-price").textContent = `${unitPrice.toLocaleString("vi-VN")} đ / ${unit}`;
+    }
+
+    async function submitNewItem() {
+      const sellerName = document.getElementById("inp-supplier").value;
+      const supObj = state.suppliers.find(s => s.name === sellerName) || {};
+      const item = document.getElementById("inp-item-name").value.trim();
+      const unit = document.getElementById("inp-unit").value.trim() || "kg";
+      const qty = parseFloat(document.getElementById("inp-qty").value) || 0;
+      const total = parseFloat(document.getElementById("inp-total").value) || 0;
+      const payment = document.querySelector('input[name="pay_status"]:checked').value;
+      const note = document.getElementById("inp-note").value.trim();
+      const date = document.getElementById("current-date").value;
+
+      if (!item || qty <= 0 || total <= 0) {
+        alert("Vui lòng nhập đầy đủ Tên hàng, Số lượng và Tổng tiền!");
+        return;
+      }
+
+      const btn = document.getElementById("btn-submit-item");
+      btn.disabled = true;
+      btn.textContent = "Đang ghi lên Google Sheets...";
+
+      const payload = {
+        action: "addItem",
+        data: {
+          date,
+          seller: sellerName,
+          address: supObj.address || "",
+          cccd: supObj.cccd || "",
+          phone: supObj.phone || "",
+          item,
+          unit,
+          qty,
+          price: Math.round(total / qty),
+          total,
+          payment,
+          note
+        }
+      };
+
+      await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
+      btn.disabled = false;
+      btn.textContent = "LƯU VÀO GOOGLE SHEETS";
+      closeAddItemModal();
+      await loadDataFromSheet();
+    }
+
+    async function deleteItem(id, date) {
+      if (!confirm("Xóa dòng hàng này khỏi Google Sheets?")) return;
+      setSyncStatus("Đang xóa trên Sheet...", false);
+      await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ action: "deleteItem", id, date }) });
+      await loadDataFromSheet();
+    }
+
+    function renderLedgerTable() {
+      const year = document.getElementById("filter-year").value;
+      const month = document.getElementById("filter-month").value;
+      document.getElementById("lbl-ky-bang-ke").textContent = month === "ALL" ? `(Cả năm ${year})` : `(Tháng ${month} năm ${year})`;
+
+      const filtered = state.items.filter(x => {
+        if (month === "ALL") return x.date.startsWith(year);
+        return x.date.startsWith(`${year}-${month}`);
+      }).sort((a, b) => a.date.localeCompare(b.date));
+
+      const totalVal = filtered.reduce((s, x) => s + Number(x.total || 0), 0);
+      const debtVal = filtered.filter(x => x.payment === "Ghi nợ").reduce((s, x) => s + Number(x.total || 0), 0);
+
+      document.getElementById("stat-total").textContent = formatVND(totalVal);
+      document.getElementById("stat-rows").textContent = filtered.length;
+      document.getElementById("stat-debt").textContent = formatVND(debtVal);
+      document.getElementById("footer-total-num").textContent = formatVND(totalVal);
+      document.getElementById("footer-total-words").textContent = docTienBangChu(totalVal);
+
+      const tbody = document.getElementById("ledger-tbody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-slate-400">Không có dữ liệu thu mua trong kỳ đã chọn.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const [y, m, d] = r.date.split("-");
+        const linkHtml = r.imageUrl ? `<a href="${r.imageUrl.split(' | ').pop()}" target="_blank" class="text-sky-600 underline font-semibold">Ảnh Drive</a>` : "";
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="border border-slate-300 p-2 text-center">${d}/${m}/${y}</td>
+            <td class="border border-slate-300 p-2 font-semibold">${r.seller}</td>
+            <td class="border border-slate-300 p-2">${r.address}</td>
+            <td class="border border-slate-300 p-2 text-center font-mono">${r.cccd || ""}</td>
+            <td class="border border-slate-300 p-2 text-center">${r.phone || ""}</td>
+            <td class="border border-slate-300 p-2 font-medium">${r.item}</td>
+            <td class="border border-slate-300 p-2 text-right">${r.qty} ${r.unit}</td>
+            <td class="border border-slate-300 p-2 text-right">${Number(r.price).toLocaleString("vi-VN")}</td>
+            <td class="border border-slate-300 p-2 text-right font-bold text-slate-900">${Number(r.total).toLocaleString("vi-VN")}</td>
+            <td class="border border-slate-300 p-2 text-center">${r.note || ""} ${linkHtml}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function exportExcel02TNDN() {
+      const html = document.getElementById("print-area").outerHTML;
+      const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Bang_Ke_02_TNDN_${document.getElementById("filter-year").value}_${document.getElementById("filter-month").value}.xls`;
+      a.click();
+    }
+
+    function renderSuppliers() {
+      const kw = document.getElementById("search-supplier").value.toLowerCase();
+      let allDebt = 0;
+
+      const html = state.suppliers.filter(s =>
+        (s.name + s.address + s.specialty + s.cccd).toLowerCase().includes(kw)
+      ).map(s => {
+        const supItems = state.items.filter(x => x.seller === s.name);
+        const totalBought = supItems.reduce((sum, x) => sum + Number(x.total), 0);
+        const debt = supItems.filter(x => x.payment === "Ghi nợ").reduce((sum, x) => sum + Number(x.total), 0);
+        allDebt += debt;
+
+        return `
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="font-bold text-base text-slate-900">${s.name}</h3>
+                  <button onclick='openSupplierModal(${JSON.stringify(s)})' class="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700 text-xs font-semibold">Sửa mối</button>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>${s.address} ${s.specialty ? '• ' + s.specialty : ''}</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">CCCD: ${s.cccd || 'Chưa cập nhật'} • SĐT: ${s.phone || 'Chưa cập nhật'}</p>
+              </div>
+              <div class="text-right">
+                <span class="text-[10px] font-bold text-slate-400 uppercase">Đang nợ</span>
+                <p class="font-extrabold text-sm ${debt > 0 ? 'text-rose-600' : 'text-[#146c43]'}">${formatVND(debt)}</p>
+              </div>
+            </div>
+            <p class="text-xs text-slate-500">Tổng giao dịch lũy kế: <strong class="text-slate-800">${formatVND(totalBought)}</strong></p>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("total-all-debt").textContent = formatVND(allDebt);
+      document.getElementById("suppliers-list").innerHTML = html;
+    }
+
+    function openSupplierModal(sup = null) {
+      document.getElementById("sup-id").value = sup ? sup.id : "";
+      document.getElementById("sup-name").value = sup ? sup.name : "";
+      document.getElementById("sup-address").value = sup ? sup.address : "";
+      document.getElementById("sup-cccd").value = sup ? sup.cccd : "";
+      document.getElementById("sup-phone").value = sup ? sup.phone : "";
+      document.getElementById("sup-specialty").value = sup ? sup.specialty : "";
+      document.getElementById("modal-supplier").classList.remove("hidden");
+    }
+    function closeSupplierModal() { document.getElementById("modal-supplier").classList.add("hidden"); }
+
+    async function saveSupplierToSheet() {
+      const data = {
+        id: document.getElementById("sup-id").value,
+        name: document.getElementById("sup-name").value.trim(),
+        address: document.getElementById("sup-address").value.trim(),
+        cccd: document.getElementById("sup-cccd").value.trim(),
+        phone: document.getElementById("sup-phone").value.trim(),
+        specialty: document.getElementById("sup-specialty").value.trim()
+      };
+      if (!data.name) return alert("Vui lòng nhập tên người bán!");
+      await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ action: "saveSupplier", data }) });
+      closeSupplierModal();
+      await loadDataFromSheet();
+    }
+
+    function saveGasUrl() {
+      const url = document.getElementById("gas-url-input").value.trim();
+      localStorage.setItem("gas_url_02tndn", url);
+      GAS_URL = url;
+      loadDataFromSheet();
+    }
+
+    async function saveBusinessConfig() {
+      const data = {
+        ten_dn: document.getElementById("cfg-ten-dn").value.trim(),
+        mst: document.getElementById("cfg-mst").value.trim(),
+        sdt: document.getElementById("cfg-sdt").value.trim(),
+        dia_chi: document.getElementById("cfg-diachi").value.trim(),
+        dia_chi_thu_mua: document.getElementById("cfg-diachi-thumua").value.trim()
+      };
+      await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ action: "saveConfig", data }) });
+      alert("Đã lưu thông tin doanh nghiệp lên Google Sheets!");
+      await loadDataFromSheet();
+    }
+
+    function switchTab(tabName) {
+      ["dicho", "so12thang", "congno", "caidat"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== tabName);
+        const nav = document.getElementById("nav-" + t);
+        nav.classList.toggle("text-[#146c43]", t === tabName);
+        nav.classList.toggle("font-bold", t === tabName);
+        nav.classList.toggle("text-slate-400", t !== tabName);
+      });
+    }
+
+    function docTienBangChu(so) {
+      if (!so || so === 0) return "Không đồng";
+      const chuSo = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
+      const hang = ["", "nghìn", "triệu", "tỷ"];
+      let s = Math.round(so).toString(), groups = [], res = "";
+      while (s.length > 0) { groups.unshift(s.slice(-3)); s = s.slice(0, -3); }
+      groups.forEach((g, idx) => {
+        let n = parseInt(g, 10);
+        if (n > 0) {
+          let tram = Math.floor(n / 100), chuc = Math.floor((n % 100) / 10), dv = n % 10, str = "";
+          if (tram > 0 || idx > 0) str += chuSo[tram] + " trăm ";
+          if (chuc > 1) str += chuSo[chuc] + " mươi ";
+          else if (chuc === 1) str += "mười ";
+          else if (tram > 0 && dv > 0) str += "lẻ ";
+          if (dv === 5 && chuc > 0) str += "lăm ";
+          else if (dv === 1 && chuc > 1) str += "mốt ";
+          else if (dv > 0) str += chuSo[dv] + " ";
+          res += str + hang[groups.length - 1 - idx] + " ";
+        }
+      });
+      res = res.trim();
+      return res.charAt(0).toUpperCase() + res.slice(1) + " đồng chẵn";
+    }
+
+    loadDataFromSheet();
+  </script>
+</body>
+</html>
