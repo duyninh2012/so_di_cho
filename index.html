@@ -2000,7 +2000,9 @@
                         canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
                         pendingNotePhotos.push({
                             fileName: `GHI_CHU_${Date.now()}_${pendingNotePhotos.length + 1}.jpg`,
-                            dataUrl: canvas.toDataURL('image/jpeg', 0.76)
+                            // Bản nén dùng để lưu Drive; bản gốc chỉ giữ tạm trong bộ nhớ để OCR.
+                            dataUrl: canvas.toDataURL('image/jpeg', 0.88),
+                            ocrDataUrl: ev.target.result
                         });
                         renderNotePhotoPreview();
                         saveAppState();
@@ -2030,6 +2032,33 @@
             return noteOcrLibraryPromise;
         }
 
+        function prepareNoteImageForOCR(dataUrl) {
+            return new Promise((resolve, reject) => {
+                const image = new Image();
+                image.onload = () => {
+                    // Phóng lớn ảnh phiếu, chuyển xám và tăng tương phản để chữ/số rõ hơn.
+                    const maxSide = 2600;
+                    const scale = Math.min(2, maxSide / Math.max(image.width, image.height));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(image.width * scale));
+                    canvas.height = Math.max(1, Math.round(image.height * scale));
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+                    const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const px = frame.data;
+                    for (let i = 0; i < px.length; i += 4) {
+                        const gray = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+                        const enhanced = Math.max(0, Math.min(255, (gray - 128) * 1.35 + 128));
+                        px[i] = px[i + 1] = px[i + 2] = enhanced;
+                    }
+                    ctx.putImageData(frame, 0, 0);
+                    resolve(canvas.toDataURL('image/png'));
+                };
+                image.onerror = () => reject(new Error('Không thể chuẩn bị ảnh để nhận diện.'));
+                image.src = dataUrl;
+            });
+        }
+
         async function readNotePhotosWithOCR() {
             const status = document.getElementById('note-ocr-status');
             const button = document.getElementById('note-ocr-button');
@@ -2046,8 +2075,12 @@
                 const Tesseract = await loadNoteOcrLibrary();
                 for (let i = 0; i < photos.length; i++) {
                     if (status) status.textContent = `Đang đọc ảnh ${i + 1}/${photos.length}… Chờ một chút nhé.`;
-                    const result = await Tesseract.recognize(photos[i].dataUrl, 'vie+eng', {
+                    const sourceImage = photos[i].ocrDataUrl || photos[i].dataUrl;
+                    const ocrImage = await prepareNoteImageForOCR(sourceImage);
+                    const result = await Tesseract.recognize(ocrImage, 'vie+eng', {
                         langPath: 'https://tessdata.projectnaptha.com/4.0.0',
+                        tessedit_pageseg_mode: '6',
+                        preserve_interword_spaces: '1',
                         logger: message => {
                             if (message && message.status === 'recognizing text' && status) {
                                 status.textContent = `Đang nhận diện ảnh ${i + 1}/${photos.length}: ${Math.round((message.progress || 0) * 100)}%`;
@@ -2055,9 +2088,11 @@
                         }
                     });
                     const text = (result?.data?.text || '').trim();
-                    if (text) recognized.push(text);
+                    const confidence = Number(result?.data?.confidence || 0);
+                    if (text && confidence >= 18) recognized.push(text);
+                    else if (text) console.warn('OCR confidence thấp, bỏ qua kết quả có nguy cơ sai:', confidence);
                 }
-                if (!recognized.length) throw new Error('Chưa đọc được chữ trong ảnh. Hãy thử chụp rõ hơn, đủ sáng và đặt phiếu thẳng.');
+                if (!recognized.length) throw new Error('Ảnh chưa được nhận diện đủ tin cậy. Hãy chụp gần hơn, đặt phiếu thẳng, đủ sáng và tránh bóng; nội dung cũ trong ghi chú được giữ nguyên.');
                 const textarea = document.getElementById('smart-note-input');
                 const existing = textarea.value.trim();
                 textarea.value = existing ? existing + '\n' + recognized.join('\n\n') : recognized.join('\n\n');
@@ -2841,7 +2876,7 @@
                     const key = `NOTE_${activeDate}`;
                     if (!appState.attachments[key]) appState.attachments[key] = {};
                     if (!Array.isArray(appState.attachments[key].notePhotos)) appState.attachments[key].notePhotos = [];
-                    appState.attachments[key].notePhotos.push(...pendingNotePhotos);
+                    appState.attachments[key].notePhotos.push(...pendingNotePhotos.map(({ ocrDataUrl, ...photo }) => photo));
                     pendingNotePhotos = [];
                 }
                 await uploadAllPendingPhotos();
